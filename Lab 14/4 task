@@ -1,0 +1,46 @@
+import math
+
+
+def average(numbers):
+    """Среднее арифметическое непустого списка чисел."""
+    if not isinstance(numbers, (list, tuple)) or len(numbers) == 0:
+        raise ValueError("Нужен непустой список чисел")
+    for x in numbers:
+        if isinstance(x, bool) or not isinstance(x, (int, float)):
+            raise ValueError("Элементы должны быть числами")
+        if not math.isfinite(x):
+            raise ValueError("NaN и inf недопустимы")
+    return sum(numbers) / len(numbers)
+    import unittest
+from solution import average
+
+
+class AverageTests(unittest.TestCase):
+    def test_normal(self):
+        self.assertAlmostEqual(average([1, 2, 3]), 2)
+
+    def test_single_element(self):  # граничный случай
+        self.assertEqual(average([5]), 5)
+
+    def test_negative_numbers(self):  # граничный случай
+        self.assertEqual(average([-2, 2]), 0)
+
+    def test_float_values(self):  # дополнительный сценарий
+        self.assertAlmostEqual(average([0.1, 0.2, 0.3]), 0.2)
+
+    def test_empty_list(self):  # некорректный ввод
+        with self.assertRaises(ValueError):
+            average([])
+
+    def test_non_number(self):  # некорректный ввод
+        with self.assertRaises(ValueError):
+            average([1, "a"])
+
+    def test_nan_and_inf_rejected(self):  # новое требование (TDD)
+        for bad in (float("nan"), float("inf")):
+            with self.assertRaises(ValueError):
+                average([1, bad])
+
+
+if __name__ == "__main__":
+    unittest.main()
