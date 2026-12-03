@@ -1,0 +1,64 @@
+def calculate(a, op, b):
+    """Выполняет арифметическую операцию над двумя числами."""
+    for x in (a, b):
+        if isinstance(x, bool) or not isinstance(x, (int, float)):
+            raise ValueError("Операнды должны быть числами")
+    if op == "+":
+        return a + b
+    if op == "-":
+        return a - b
+    if op == "*":
+        return a * b
+    if op == "%":
+        if b == 0:
+            raise ValueError("Деление на ноль")
+        return a % b
+    if op == "/":
+        if b == 0:
+            raise ValueError("Деление на ноль")
+        return a / b
+    raise ValueError(f"Неизвестная операция: {op!r}")
+
+
+    import unittest
+from solution import calculate
+
+
+class CalculatorTests(unittest.TestCase):
+    def test_add(self):
+        self.assertEqual(calculate(10, "+", 5), 15)
+
+    def test_subtract(self):
+        self.assertEqual(calculate(10, "-", 3), 7)
+
+    def test_subtract_negative_result(self):  # граничный случай
+        self.assertEqual(calculate(3, "-", 10), -7)
+
+    def test_multiply_by_zero(self):  # граничный случай
+        self.assertEqual(calculate(6, "*", 0), 0)
+
+    def test_divide(self):
+        self.assertAlmostEqual(calculate(1, "/", 3), 1 / 3)
+
+    def test_divide_by_zero(self):  # некорректный ввод
+        with self.assertRaises(ValueError):
+            calculate(5, "/", 0)
+
+    def test_unknown_operation(self):  # некорректный ввод
+        with self.assertRaises(ValueError):
+            calculate(5, "^", 2)
+
+    def test_non_number(self):  # некорректный ввод
+        with self.assertRaises(ValueError):
+            calculate("5", "+", 2)
+
+    def test_modulo(self):  # новое требование (TDD)
+        self.assertEqual(calculate(10, "%", 3), 1)
+
+    def test_modulo_by_zero(self):  # новое требование (TDD)
+        with self.assertRaisesRegex(ValueError, "ноль"):
+            calculate(10, "%", 0)
+
+
+if __name__ == "__main__":
+    unittest.main()
