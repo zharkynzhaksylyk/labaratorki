@@ -1,0 +1,107 @@
+import json
+import os
+import sys
+import tempfile
+import unittest
+
+# ===== ЛОГИКА =====
+def receive(stock, name, qty):
+    if not name.strip():
+        raise ValueError("Пустое название")
+    if not isinstance(qty, int) or qty <= 0:
+        raise ValueError("Количество должно быть положительным целым")
+    stock[name] = stock.get(name, 0) + qty
+
+def issue(stock, name, qty):
+    if name not in stock:
+        raise KeyError("Товар не найден")
+    if not isinstance(qty, int) or qty <= 0:
+        raise ValueError("Количество должно быть положительным целым")
+    if stock[name] < qty:
+        raise ValueError("Недостаточно товара на складе")
+    stock[name] -= qty
+
+def find(stock, query):
+    q = query.lower()
+    return {n: c for n, c in stock.items() if q in n.lower()}
+
+def save(stock, path="stock.json"):
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(stock, f, ensure_ascii=False, indent=2)
+
+def load(path="stock.json"):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    except FileNotFoundError:
+        return {}
+
+# ===== ТЕСТЫ =====
+class StockTest(unittest.TestCase):
+    def test_receive(self):
+        s = {}
+        receive(s, "Болт", 10)
+        receive(s, "Болт", 5)
+        self.assertEqual(s["Болт"], 15)
+
+    def test_issue(self):
+        s = {"Гайка": 5}
+        issue(s, "Гайка", 3)
+        self.assertEqual(s["Гайка"], 2)
+
+    def test_issue_exact_boundary(self):
+        s = {"Гайка": 5}
+        issue(s, "Гайка", 5)
+        self.assertEqual(s["Гайка"], 0)
+
+    def test_issue_too_much(self):
+        s = {"Гайка": 5}
+        with self.assertRaises(ValueError):
+            issue(s, "Гайка", 6)
+        self.assertEqual(s["Гайка"], 5)
+
+    def test_issue_unknown(self):
+        with self.assertRaises(KeyError):
+            issue({}, "Нет", 1)
+
+    def test_receive_invalid(self):
+        with self.assertRaises(ValueError):
+            receive({}, "Болт", -2)
+
+    def test_find(self):
+        s = {"Болт М6": 1, "Гайка": 2}
+        self.assertEqual(find(s, "болт"), {"Болт М6": 1})
+
+    def test_load_missing_file(self):
+        self.assertEqual(load("no_such_file.json"), {})
+
+    def test_save_load(self):
+        path = os.path.join(tempfile.mkdtemp(), "s.json")
+        save({"a": 1}, path)
+        self.assertEqual(load(path), {"a": 1})
+
+# ===== ИНТЕРФЕЙС =====
+def main():
+    stock = load()
+    while True:
+        cmd = input("1-приход 2-расход 3-поиск 4-список 0-выход: ").strip()
+        try:
+            if cmd == "1":
+                receive(stock, input("Товар: "), int(input("Кол-во: ")))
+            elif cmd == "2":
+                issue(stock, input("Товар: "), int(input("Кол-во: ")))
+            elif cmd == "3":
+                print(find(stock, input("Запрос: ")))
+            elif cmd == "4":
+                print(stock)
+            elif cmd == "0":
+                save(stock)
+                break
+        except (ValueError, KeyError) as e:
+            print("Ошибка:", e)
+
+if __name__ == "__main__":
+    if len(sys.argv) > 1 and sys.argv[1] == "test":
+        unittest.main(argv=[sys.argv[0], "-v"])
+    else:
+        main()
