@@ -1,0 +1,164 @@
+import json
+import os
+import sys
+import tempfile
+import unittest
+
+# ===== МОДУЛЬ 1: КАТАЛОГ =====
+class Catalog:
+    def __init__(self):
+        self.items = {}  # name -> {"price": float, "stock": int}
+
+    def add_item(self, name, price, stock):
+        if not name.strip():
+            raise ValueError("Пустое название")
+        if price <= 0 or stock < 0:
+            raise ValueError("Недопустимая цена или остаток")
+        self.items[name] = {"price": price, "stock": stock}
+
+    def get(self, name):
+        if name not in self.items:
+            raise KeyError(f"Товар '{name}' не найден")
+        return self.items[name]
+
+    def check_consistency(self):
+        return all(i["price"] > 0 and i["stock"] >= 0
+                   for i in self.items.values())
+
+    def save(self, path="catalog.json"):
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(self.items, f, ensure_ascii=False, indent=2)
+
+    @classmethod
+    def load(cls, path="catalog.json"):
+        c = cls()
+        try:
+            with open(path, encoding="utf-8") as f:
+                c.items = json.load(f)
+        except FileNotFoundError:
+            pass
+        if not c.check_consistency():
+            raise ValueError("Данные каталога несогласованы")
+        return c
+
+# ===== МОДУЛЬ 2: КОРЗИНА =====
+class Cart:
+    def __init__(self, catalog):
+        self.catalog = catalog
+        self.lines = {}  # name -> qty
+
+    def add(self, name, qty):
+        if qty <= 0:
+            raise ValueError("Количество должно быть положительным")
+        item = self.catalog.get(name)
+        if self.lines.get(name, 0) + qty > item["stock"]:
+            raise ValueError("Недостаточно товара на складе")
+        self.lines[name] = self.lines.get(name, 0) + qty
+
+    def remove(self, name):
+        if name not in self.lines:
+            raise KeyError("Товара нет в корзине")
+        del self.lines[name]
+
+    def total(self):
+        return sum(self.catalog.get(n)["price"] * q
+                   for n, q in self.lines.items())
+
+    def checkout(self):
+        if not self.lines:
+            raise ValueError("Корзина пуста")
+        for n, q in self.lines.items():  # сначала проверка
+            if self.catalog.get(n)["stock"] < q:
+                raise ValueError(f"Недостаточно '{n}'")
+        amount = self.total()
+        for n, q in self.lines.items():  # потом списание
+            self.catalog.items[n]["stock"] -= q
+        self.lines = {}
+        return amount
+
+# ===== ТЕСТЫ =====
+def make():
+    c = Catalog()
+    c.add_item("Мышь", 500, 5)
+    c.add_item("Клавиатура", 1500, 2)
+    return c
+
+class OrderTest(unittest.TestCase):
+    def test_add_and_total(self):
+        cart = Cart(make())
+        cart.add("Мышь", 2)
+        self.assertEqual(cart.total(), 1000)
+
+    def test_unknown_item(self):
+        with self.assertRaises(KeyError):
+            Cart(make()).add("Нет", 1)
+
+    def test_over_stock(self):
+        with self.assertRaises(ValueError):
+            Cart(make()).add("Клавиатура", 3)
+
+    def test_stock_boundary(self):
+        cart = Cart(make())
+        cart.add("Клавиатура", 2)
+        self.assertEqual(cart.total(), 3000)
+
+    def test_zero_qty(self):
+        with self.assertRaises(ValueError):
+            Cart(make()).add("Мышь", 0)
+
+    def test_checkout_reduces_stock(self):
+        c = make()
+        cart = Cart(c)
+        cart.add("Мышь", 3)
+        self.assertEqual(cart.checkout(), 1500)
+        self.assertEqual(c.get("Мышь")["stock"], 2)
+        self.assertEqual(cart.lines, {})
+
+    def test_checkout_empty(self):
+        with self.assertRaises(ValueError):
+            Cart(make()).checkout()
+
+    def test_repeat_checkout_consistent(self):
+        cart = Cart(make())
+        cart.add("Мышь", 1)
+        cart.checkout()
+        with self.assertRaises(ValueError):
+            cart.checkout()
+
+    def test_save_load_and_missing(self):
+        path = os.path.join(tempfile.mkdtemp(), "c.json")
+        c = make()
+        c.save(path)
+        self.assertEqual(Catalog.load(path).items, c.items)
+        self.assertEqual(Catalog.load("missing.json").items, {})
+
+# ===== ИНТЕРФЕЙС =====
+def main():
+    catalog = Catalog.load()
+    if not catalog.items:
+        catalog.add_item("Мышь", 500, 5)
+        catalog.add_item("Клавиатура", 1500, 2)
+    cart = Cart(catalog)
+    while True:
+        cmd = input("1-каталог 2-в корзину 3-корзина 4-оформить 0-выход: ").strip()
+        try:
+            if cmd == "1":
+                for n, i in catalog.items.items():
+                    print(n, i["price"], "ост.", i["stock"])
+            elif cmd == "2":
+                cart.add(input("Товар: "), int(input("Кол-во: ")))
+            elif cmd == "3":
+                print(cart.lines, "Сумма:", cart.total())
+            elif cmd == "4":
+                print("Оплачено:", cart.checkout())
+            elif cmd == "0":
+                catalog.save()
+                break
+        except (ValueError, KeyError) as e:
+            print("Ошибка:", e)
+
+if __name__ == "__main__":
+    if len(sys.argv) > 1 and sys.argv[1] == "test":
+        unittest.main(argv=[sys.argv[0], "-v"])
+    else:
+        main()
