@@ -1,0 +1,66 @@
+import sys
+import unittest
+
+# ===== ЛОГИКА =====
+def add_expense(expenses, amount):
+    if isinstance(amount, bool) or not isinstance(amount, (int, float)):
+        raise TypeError("Сумма должна быть числом")
+    if amount < 0:
+        raise ValueError("Сумма не может быть отрицательной")
+    expenses.append(amount)
+
+def total(expenses):
+    return sum(expenses)
+
+def average(expenses):
+    if not expenses:
+        raise ValueError("Список расходов пуст")
+    return total(expenses) / len(expenses)
+
+# ===== ТЕСТЫ =====
+class ExpenseTest(unittest.TestCase):
+    def test_add_and_total(self):
+        e = []
+        add_expense(e, 100)
+        add_expense(e, 50.5)
+        self.assertEqual(total(e), 150.5)
+
+    def test_negative(self):
+        with self.assertRaises(ValueError):
+            add_expense([], -1)
+
+    def test_zero_boundary(self):
+        e = []
+        add_expense(e, 0)
+        self.assertEqual(total(e), 0)
+
+    def test_wrong_type(self):
+        with self.assertRaises(TypeError):
+            add_expense([], "abc")
+
+    def test_average_empty(self):
+        with self.assertRaises(ValueError):
+            average([])
+
+    def test_average(self):
+        self.assertEqual(average([10, 20]), 15)
+
+# ===== ИНТЕРФЕЙС =====
+def main():
+    expenses = []
+    print("Введите сумму, 'q' для выхода")
+    while True:
+        s = input("> ").strip()
+        if s == "q":
+            break
+        try:
+            add_expense(expenses, float(s))
+        except ValueError as e:
+            print("Ошибка:", e)
+    print("Итого:", total(expenses))
+
+if __name__ == "__main__":
+    if len(sys.argv) > 1 and sys.argv[1] == "test":
+        unittest.main(argv=[sys.argv[0], "-v"])
+    else:
+        main()
